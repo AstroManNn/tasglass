@@ -1,0 +1,83 @@
+[package]
+name = "liquid-glass-taskbar"
+version = "1.0.0"
+edition = "2021"
+authors = ["Liquid Glass Taskbar Contributors"]
+description = "Нативная macOS-подобная панель задач в стиле Liquid Glass для Windows 11 на Rust"
+license = "MIT"
+build = "build.rs"
+
+[[bin]]
+name = "liquid-glass-taskbar"
+path = "src-rust/main.rs"
+
+[dependencies]
+slint = { version = "1.19", features = [
+    "backend-winit",
+    "renderer-femtovg-wgpu",
+    "unstable-wgpu-30",
+    "raw-window-handle-06",
+] }
+tokio = { version = "1.43", features = ["rt-multi-thread", "sync", "time", "macros"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+raw-window-handle = "0.6"
+bytemuck = { version = "1.21", features = ["derive"] }
+chrono = { version = "0.4", features = ["clock"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+anyhow = "1.0"
+directories = "6.0"
+ctrlc = "3.4"
+parking_lot = "0.12"
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.58", features = [
+    "Foundation",
+    "Foundation_Collections",
+    "Devices_Radios",
+    "Devices_WiFi",
+    "Devices_Bluetooth",
+    "Devices_Enumeration",
+    "UI_Notifications",
+    "UI_Notifications_Management",
+    "Win32_Foundation",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Power",
+    "Win32_System_Registry",
+    "Win32_System_RemoteDesktop",
+    "Win32_System_Threading",
+    "Win32_System_Variant",
+    "Win32_System_Wmi",
+    "Win32_UI_Shell",
+    "Win32_UI_Shell_Common",
+    "Win32_UI_WindowsAndMessaging",
+    "Win32_UI_Accessibility",
+    "Win32_UI_Controls",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_Graphics_Dwm",
+    "Win32_Graphics_Gdi",
+    "Win32_Graphics_Dxva2",
+    "Win32_Devices_Display",
+    "Win32_Devices_FunctionDiscovery",
+    "Win32_Media_Audio",
+    "Win32_Media_Audio_Endpoints",
+    "Win32_NetworkManagement_WiFi",
+    "Win32_Storage_FileSystem",
+] }
+
+[build-dependencies]
+slint-build = "1.19"
+
+[target.'cfg(windows)'.build-dependencies]
+winresource = "0.1"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
+panic = "unwind"

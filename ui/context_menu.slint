@@ -1,0 +1,99 @@
+import { GlassTheme, GlassPanel } from "theme.slint";
+
+export component ContextMenuWindow inherits Window {
+    in property <string> app-name: "";
+    in property <bool> is-pinned: false;
+    in property <bool> is-running: false;
+    in property <int> target-index: 0;
+
+    callback action-launch(int);
+    callback action-toggle-pin(int);
+    callback action-minimize(int);
+    callback action-close-app(int);
+    callback dismiss();
+
+    no-frame: true;
+    always-on-top: true;
+    background: transparent;
+    width: 224px;
+    height: is-running ? 184px : 112px;
+    default-font-family: "Segoe UI Variable";
+
+    GlassPanel {
+        width: 100%;
+        height: 100%;
+        corner: 16px;
+
+        VerticalLayout {
+            padding: 8px;
+            spacing: 4px;
+
+            Text {
+                text: app-name;
+                color: GlassTheme.text-muted;
+                font-size: 11px;
+                font-weight: 700;
+                horizontal-alignment: center;
+                overflow: elide;
+            }
+
+            Rectangle { height: 1px; background: GlassTheme.border-subtle; }
+
+            Rectangle {
+                height: 30px;
+                border-radius: 9px;
+                background: l-ta.has-hover ? GlassTheme.accent.with-alpha(0.28) : transparent;
+                Text {
+                    x: 10px;
+                    text: is-running ? "Новое окно" : "Открыть";
+                    color: GlassTheme.text-primary;
+                    font-size: 12px;
+                    vertical-alignment: center;
+                }
+                l-ta := TouchArea { clicked => { root.action-launch(target-index); } }
+            }
+
+            Rectangle {
+                height: 30px;
+                border-radius: 9px;
+                background: p-ta.has-hover ? GlassTheme.accent.with-alpha(0.28) : transparent;
+                Text {
+                    x: 10px;
+                    text: is-pinned ? "Открепить от Dock" : "Закрепить в Dock";
+                    color: GlassTheme.text-primary;
+                    font-size: 12px;
+                    vertical-alignment: center;
+                }
+                p-ta := TouchArea { clicked => { root.action-toggle-pin(target-index); } }
+            }
+
+            if (is-running): Rectangle {
+                height: 30px;
+                border-radius: 9px;
+                background: m-ta.has-hover ? GlassTheme.accent.with-alpha(0.28) : transparent;
+                Text {
+                    x: 10px;
+                    text: "Свернуть";
+                    color: GlassTheme.text-primary;
+                    font-size: 12px;
+                    vertical-alignment: center;
+                }
+                m-ta := TouchArea { clicked => { root.action-minimize(target-index); } }
+            }
+
+            if (is-running): Rectangle {
+                height: 30px;
+                border-radius: 9px;
+                background: c-ta.has-hover ? rgba(244, 63, 94, 0.25) : transparent;
+                Text {
+                    x: 10px;
+                    text: "Закрыть приложение";
+                    color: #fb7185;
+                    font-size: 12px;
+                    vertical-alignment: center;
+                }
+                c-ta := TouchArea { clicked => { root.action-close-app(target-index); } }
+            }
+        }
+    }
+}

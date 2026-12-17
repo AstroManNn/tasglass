@@ -1,0 +1,396 @@
+import { GlassTheme, GlassPanel } from "theme.slint";
+
+export struct DockItemUi {
+    id: string,
+    name: string,
+    icon: image,
+    has-icon: bool,
+    initials: string,
+    is-pinned: bool,
+    is-running: bool,
+    is-focused: bool,
+    window-count: int,
+    scale: float,
+    lift-y: float,
+    bounce-y: float,
+}
+
+export struct TraySummaryUi {
+    time-text: string,
+    date-text: string,
+    wifi-connected: bool,
+    bt-enabled: bool,
+    volume-percent: int,
+    is-muted: bool,
+    has-battery: bool,
+    battery-percent: int,
+    is-charging: bool,
+    unread-notifications: int,
+}
+
+export component DockWindow inherits Window {
+    in property <[DockItemUi]> items: [];
+    in property <TraySummaryUi> tray;
+    in property <length> base-icon-size: 46px;
+    in property <length> icon-spacing: 10px;
+    in property <length> dock-height: 68px;
+    in property <string> hovered-tooltip: "";
+    in property <length> tooltip-x: 0px;
+    in property <bool> show-tooltip: false;
+    in property <bool> panel-visible: true;
+
+    callback hover-moved(float);
+    callback hover-exited();
+    callback item-clicked(int);
+    callback item-right-clicked(int, float, float);
+    callback item-drag-reorder(int, int);
+
+    callback toggle-control-center();
+    callback toggle-calendar();
+    callback toggle-notifications();
+    callback open-tray-overflow();
+    callback open-settings();
+
+    no-frame: true;
+    always-on-top: true;
+    background: transparent;
+    default-font-family: "Segoe UI Variable";
+
+    property <int> drag-source-index: -1;
+    property <bool> dragging: false;
+
+    Rectangle {
+        width: 100%;
+        height: 100%;
+        background: transparent;
+        opacity: panel-visible ? 1.0 : 0.0;
+        animate opacity { duration: 220ms; easing: ease-out; }
+
+        // Всплывающая подсказка названия приложения над иконкой
+        if (show-tooltip && hovered-tooltip != ""): Rectangle {
+            x: clamp(tooltip-x - self.width / 2, 12px, parent.width - self.width - 12px);
+            y: 4px;
+            width: tip-txt.preferred-width + 24px;
+            height: 28px;
+            border-radius: 10px;
+            background: GlassTheme.is-dark ? rgba(18, 22, 34, 0.88) : rgba(255, 255, 255, 0.92);
+            border-width: 1px;
+            border-color: GlassTheme.border-specular;
+            drop-shadow-blur: 12px;
+            drop-shadow-color: GlassTheme.shadow-soft;
+
+            tip-txt := Text {
+                text: hovered-tooltip;
+                color: GlassTheme.text-primary;
+                font-size: 12px;
+                font-weight: 600;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+
+        // Основная плавающая капсула Dock + системный трей
+        dock-shell := GlassPanel {
+            y: parent.height - dock-height - 8px;
+            x: (parent.width - self.width) / 2;
+            height: dock-height;
+            width: dock-row.preferred-width + 24px;
+            corner: 22px;
+
+            dock-row := HorizontalLayout {
+                padding-left: 12px;
+                padding-right: 12px;
+                spacing: 12px;
+                alignment: center;
+
+                // Область иконок приложений с параболическим увеличением
+                icons-area := Rectangle {
+                    width: icons-layout.preferred-width;
+                    height: dock-height;
+                    background: transparent;
+
+                    icons-layout := HorizontalLayout {
+                        spacing: icon-spacing;
+                        alignment: center;
+
+                        for item[idx] in items: item-slot := Rectangle {
+                            width: base-icon-size * item.scale;
+                            height: dock-height;
+                            background: transparent;
+
+                            // Подложка иконки в стиле macOS squircle
+                            icon-card := Rectangle {
+                                y: (dock-height - self.height) / 2 - (item.lift-y * 1px) - (item.bounce-y * 1px);
+                                width: base-icon-size * item.scale;
+                                height: base-icon-size * item.scale;
+                                border-radius: 13px * item.scale;
+                                background: item.is-focused
+                                    ? GlassTheme.accent.with-alpha(0.24)
+                                    : (item.is-running ? GlassTheme.card-fill : transparent);
+                                border-width: item.is-focused ? 1px : 0px;
+                                border-color: GlassTheme.border-specular;
+                                drop-shadow-blur: 10px;
+                                drop-shadow-offset-y: 4px;
+                                drop-shadow-color: rgba(0, 0, 0, 0.25);
+
+                                if (item.has-icon): Image {
+                                    width: parent.width * 0.78;
+                                    height: parent.height * 0.78;
+                                    source: item.icon;
+                                    image-fit: contain;
+                                }
+
+                                if (!item.has-icon): Rectangle {
+                                    width: parent.width * 0.80;
+                                    height: parent.height * 0.80;
+                                    border-radius: 11px;
+                                    background: GlassTheme.accent.with-alpha(0.32);
+                                    Text {
+                                        text: item.initials;
+                                        color: #ffffff;
+                                        font-size: 16px * item.scale;
+                                        font-weight: 700;
+                                    }
+                                }
+                            }
+
+                            // Точка-индикатор запущенного приложения
+                            if (item.is-running): Rectangle {
+                                x: (parent.width - self.width) / 2;
+                                y: dock-height - 8px;
+                                width: item.is-focused ? 14px : 5px;
+                                height: 4px;
+                                border-radius: 2px;
+                                background: item.is-focused ? GlassTheme.accent : GlassTheme.text-secondary;
+                                animate width { duration: 180ms; easing: ease-out; }
+                            }
+
+                            slot-touch := TouchArea {
+                                pointer-event(ev) => {
+                                    if (ev.kind == PointerEventKind.down) {
+                                        if (ev.button == PointerEventButton.left) {
+                                            root.drag-source-index = idx;
+                                            root.dragging = false;
+                                        } else if (ev.button == PointerEventButton.right) {
+                                            root.item-right-clicked(
+                                                idx,
+                                                (item-slot.x + self.mouse-x) / 1px,
+                                                (dock-shell.y) / 1px
+                                            );
+                                        }
+                                    } else if (ev.kind == PointerEventKind.up && ev.button == PointerEventButton.left) {
+                                        if (!root.dragging) {
+                                            root.item-clicked(idx);
+                                        }
+                                        root.drag-source-index = -1;
+                                        root.dragging = false;
+                                    }
+                                }
+                                moved => {
+                                    let global_x = (icons-area.x + item-slot.x + self.mouse-x) / 1px;
+                                    root.hover-moved(global_x);
+                                    if (self.pressed && root.drag-source-index >= 0) {
+                                        if (abs(self.mouse-x - item-slot.width / 2) > item-slot.width * 0.55) {
+                                            root.dragging = true;
+                                            let step = self.mouse-x > item-slot.width ? 1 : -1;
+                                            let target = clamp(root.drag-source-index + step, 0, items.length - 1);
+                                            if (target != root.drag-source-index) {
+                                                root.item-drag-reorder(root.drag-source-index, target);
+                                                root.drag-source-index = target;
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Стеклянный разделитель Dock и системного трея
+                Rectangle {
+                    y: (dock-height - 34px) / 2;
+                    width: 1px;
+                    height: 34px;
+                    background: GlassTheme.border-specular;
+                    opacity: 0.45;
+                }
+
+                // Системный трей + Центр управления + Часы
+                HorizontalLayout {
+                    spacing: 6px;
+                    alignment: center;
+
+                    // Фоновые значки трея Windows
+                    tray-overflow-btn := Rectangle {
+                        y: (dock-height - 36px) / 2;
+                        width: 28px;
+                        height: 36px;
+                        border-radius: 10px;
+                        background: overflow-ta.has-hover ? GlassTheme.card-hover : transparent;
+                        Text {
+                            text: "⌃";
+                            color: GlassTheme.text-secondary;
+                            font-size: 13px;
+                            font-weight: 700;
+                        }
+                        overflow-ta := TouchArea {
+                            clicked => { root.open-tray-overflow(); }
+                        }
+                    }
+
+                    // Капсула быстрого статуса (Wi-Fi, Bluetooth, Звук, Батарея) -> Control Center
+                    cc-btn := Rectangle {
+                        y: (dock-height - 40px) / 2;
+                        height: 40px;
+                        width: cc-inner.preferred-width + 20px;
+                        border-radius: 12px;
+                        background: cc-ta.has-hover ? GlassTheme.card-hover : GlassTheme.card-fill;
+                        border-width: 1px;
+                        border-color: GlassTheme.border-subtle;
+
+                        cc-inner := HorizontalLayout {
+                            padding-left: 10px;
+                            padding-right: 10px;
+                            spacing: 9px;
+                            alignment: center;
+
+                            Text {
+                                text: tray.wifi-connected ? "Wi-Fi" : "Нет сети";
+                                color: tray.wifi-connected ? GlassTheme.text-primary : GlassTheme.text-muted;
+                                font-size: 11px;
+                                font-weight: 600;
+                                vertical-alignment: center;
+                            }
+
+                            Text {
+                                text: tray.bt-enabled ? "BT" : "BT×";
+                                color: tray.bt-enabled ? GlassTheme.accent : GlassTheme.text-muted;
+                                font-size: 11px;
+                                font-weight: 700;
+                                vertical-alignment: center;
+                            }
+
+                            Text {
+                                text: tray.is-muted ? "🔇" : ("🔊 " + tray.volume-percent + "%");
+                                color: GlassTheme.text-primary;
+                                font-size: 11px;
+                                font-weight: 600;
+                                vertical-alignment: center;
+                            }
+
+                            if (tray.has-battery): Text {
+                                text: (tray.is-charging ? "⚡" : "🔋") + tray.battery-percent + "%";
+                                color: tray.battery-percent <= 20 && !tray.is-charging ? #fb7185 : GlassTheme.text-primary;
+                                font-size: 11px;
+                                font-weight: 600;
+                                vertical-alignment: center;
+                            }
+                        }
+
+                        cc-ta := TouchArea {
+                            clicked => { root.toggle-control-center(); }
+                        }
+                    }
+
+                    // Уведомления
+                    notif-btn := Rectangle {
+                        y: (dock-height - 40px) / 2;
+                        width: 40px;
+                        height: 40px;
+                        border-radius: 12px;
+                        background: notif-ta.has-hover ? GlassTheme.card-hover : GlassTheme.card-fill;
+                        border-width: 1px;
+                        border-color: GlassTheme.border-subtle;
+
+                        Text {
+                            text: "🔔";
+                            font-size: 14px;
+                            color: GlassTheme.text-primary;
+                        }
+
+                        if (tray.unread-notifications > 0): Rectangle {
+                            x: 22px;
+                            y: 4px;
+                            width: 15px;
+                            height: 15px;
+                            border-radius: 7.5px;
+                            background: GlassTheme.accent;
+                            Text {
+                                text: tray.unread-notifications > 9 ? "9+" : tray.unread-notifications;
+                                color: #ffffff;
+                                font-size: 9px;
+                                font-weight: 700;
+                            }
+                        }
+
+                        notif-ta := TouchArea {
+                            clicked => { root.toggle-notifications(); }
+                        }
+                    }
+
+                    // Часы и дата -> Календарь
+                    clock-btn := Rectangle {
+                        y: (dock-height - 40px) / 2;
+                        height: 40px;
+                        width: clock-col.preferred-width + 18px;
+                        border-radius: 12px;
+                        background: clock-ta.has-hover ? GlassTheme.card-hover : GlassTheme.card-fill;
+                        border-width: 1px;
+                        border-color: GlassTheme.border-subtle;
+
+                        clock-col := VerticalLayout {
+                            padding-left: 9px;
+                            padding-right: 9px;
+                            alignment: center;
+                            spacing: 1px;
+
+                            Text {
+                                text: tray.time-text;
+                                color: GlassTheme.text-primary;
+                                font-size: 13px;
+                                font-weight: 700;
+                                horizontal-alignment: right;
+                            }
+                            Text {
+                                text: tray.date-text;
+                                color: GlassTheme.text-secondary;
+                                font-size: 10px;
+                                font-weight: 500;
+                                horizontal-alignment: right;
+                            }
+                        }
+
+                        clock-ta := TouchArea {
+                            clicked => { root.toggle-calendar(); }
+                        }
+                    }
+
+                    // Настройки Liquid Glass
+                    cfg-btn := Rectangle {
+                        y: (dock-height - 40px) / 2;
+                        width: 38px;
+                        height: 40px;
+                        border-radius: 12px;
+                        background: cfg-ta.has-hover ? GlassTheme.card-hover : transparent;
+                        border-width: 1px;
+                        border-color: cfg-ta.has-hover ? GlassTheme.border-subtle : transparent;
+
+                        Text {
+                            text: "⚙";
+                            color: GlassTheme.text-primary;
+                            font-size: 16px;
+                        }
+                        cfg-ta := TouchArea {
+                            clicked => { root.open-settings(); }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Отслеживание выхода курсора за пределы Dock
+        TouchArea {
+            enabled: false;
+        }
+    }
+}

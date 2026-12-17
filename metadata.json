@@ -1,0 +1,6 @@
+{
+  "name": "Liquid Glass Taskbar (Windows 11 Rust)",
+  "description": "Нативная macOS-подобная панель задач в стиле Liquid Glass для Windows 11 на Rust, Slint, WGPU и Win32/WinRT API.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

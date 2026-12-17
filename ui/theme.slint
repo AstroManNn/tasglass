@@ -1,0 +1,158 @@
+export global GlassTheme {
+    in-out property <bool> is-dark: true;
+    in-out property <color> accent: #3e8bff;
+    in-out property <float> opacity-level: 0.62;
+    in-out property <float> blur-level: 0.88;
+    in-out property <float> specular-level: 0.90;
+
+    out property <color> text-primary: is-dark ? #f8fafc : #0f172a;
+    out property <color> text-secondary: is-dark ? #cbd5e1 : #475569;
+    out property <color> text-muted: is-dark ? #94a3b8 : #64748b;
+
+    out property <color> surface-fill: is-dark
+        ? rgba(20, 25, 38, 0.56)
+        : rgba(246, 249, 255, 0.68);
+    out property <color> card-fill: is-dark
+        ? rgba(255, 255, 255, 0.08)
+        : rgba(255, 255, 255, 0.54);
+    out property <color> card-hover: is-dark
+        ? rgba(255, 255, 255, 0.14)
+        : rgba(255, 255, 255, 0.78);
+    out property <color> border-specular: is-dark
+        ? rgba(255, 255, 255, 0.28)
+        : rgba(255, 255, 255, 0.86);
+    out property <color> border-subtle: is-dark
+        ? rgba(255, 255, 255, 0.10)
+        : rgba(15, 23, 42, 0.10);
+    out property <color> shadow-soft: is-dark
+        ? rgba(0, 0, 0, 0.45)
+        : rgba(15, 23, 42, 0.18);
+}
+
+export component GlassPanel inherits Rectangle {
+    in property <length> corner: 22px;
+    border-radius: corner;
+    background: @linear-gradient(165deg,
+        GlassTheme.is-dark ? rgba(255, 255, 255, 0.12) : rgba(255, 255, 255, 0.78) 0%,
+        GlassTheme.surface-fill 48%,
+        GlassTheme.is-dark ? rgba(14, 18, 28, 0.68) : rgba(235, 242, 252, 0.64) 100%
+    );
+    border-width: 1px;
+    border-color: GlassTheme.border-specular;
+    drop-shadow-blur: 24px;
+    drop-shadow-offset-y: 8px;
+    drop-shadow-color: GlassTheme.shadow-soft;
+
+    // Внутренняя световая кайма Liquid Glass
+    Rectangle {
+        x: 1px;
+        y: 1px;
+        width: parent.width - 2px;
+        height: parent.height - 2px;
+        border-radius: max(0px, corner - 1px);
+        border-width: 1px;
+        border-color: GlassTheme.is-dark ? rgba(255, 255, 255, 0.08) : rgba(255, 255, 255, 0.55);
+        background: transparent;
+    }
+}
+
+export component GlassCard inherits Rectangle {
+    in property <length> corner: 14px;
+    in property <bool> active: false;
+    border-radius: corner;
+    background: active
+        ? GlassTheme.accent.with-alpha(0.24)
+        : GlassTheme.card-fill;
+    border-width: 1px;
+    border-color: active ? GlassTheme.accent.with-alpha(0.65) : GlassTheme.border-subtle;
+    animate background { duration: 180ms; easing: ease-out; }
+    animate border-color { duration: 180ms; easing: ease-out; }
+}
+
+export component GlassSlider inherits Rectangle {
+    in-out property <float> value: 0.5;
+    in property <bool> enabled: true;
+    callback changed(float);
+
+    height: 28px;
+    border-radius: 14px;
+    background: GlassTheme.is-dark ? rgba(255, 255, 255, 0.11) : rgba(15, 23, 42, 0.10);
+    border-width: 1px;
+    border-color: GlassTheme.border-subtle;
+    clip: true;
+
+    Rectangle {
+        x: 0px;
+        y: 0px;
+        height: parent.height;
+        width: max(parent.height, parent.width * clamp(root.value, 0.0, 1.0));
+        border-radius: 14px;
+        background: @linear-gradient(90deg,
+            GlassTheme.accent.with-alpha(0.85) 0%,
+            rgba(255, 255, 255, 0.92) 100%
+        );
+        animate width { duration: 80ms; easing: ease-out; }
+    }
+
+    // Бегунок с глянцевым отблеском
+    Rectangle {
+        x: clamp(root.width * clamp(root.value, 0.0, 1.0) - 12px, 3px, max(3px, root.width - 25px));
+        y: 3px;
+        width: 22px;
+        height: 22px;
+        border-radius: 11px;
+        background: #ffffff;
+        drop-shadow-blur: 6px;
+        drop-shadow-color: rgba(0, 0, 0, 0.25);
+    }
+
+    ta := TouchArea {
+        enabled: root.enabled;
+        moved => {
+            if (self.pressed) {
+                root.value = clamp(self.mouse-x / max(1px, root.width), 0.0, 1.0);
+                root.changed(root.value);
+            }
+        }
+        pointer-event(ev) => {
+            if (ev.kind == PointerEventKind.down && ev.button == PointerEventButton.left) {
+                root.value = clamp(self.mouse-x / max(1px, root.width), 0.0, 1.0);
+                root.changed(root.value);
+            }
+        }
+    }
+}
+
+export component GlassToggle inherits Rectangle {
+    in-out property <bool> checked: false;
+    callback toggled(bool);
+
+    width: 44px;
+    height: 24px;
+    border-radius: 12px;
+    background: checked
+        ? GlassTheme.accent
+        : (GlassTheme.is-dark ? rgba(255, 255, 255, 0.16) : rgba(15, 23, 42, 0.18));
+    border-width: 1px;
+    border-color: GlassTheme.border-subtle;
+    animate background { duration: 180ms; easing: ease-out; }
+
+    Rectangle {
+        x: checked ? 22px : 2px;
+        y: 2px;
+        width: 18px;
+        height: 18px;
+        border-radius: 9px;
+        background: #ffffff;
+        drop-shadow-blur: 4px;
+        drop-shadow-color: rgba(0, 0, 0, 0.25);
+        animate x { duration: 180ms; easing: ease-out; }
+    }
+
+    TouchArea {
+        clicked => {
+            root.checked = !root.checked;
+            root.toggled(root.checked);
+        }
+    }
+}

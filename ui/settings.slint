@@ -1,0 +1,281 @@
+import { GlassTheme, GlassPanel, GlassCard, GlassSlider, GlassToggle } from "theme.slint";
+
+export component SettingsWindow inherits Window {
+    // Вкладки: 0=Внешний вид, 1=Анимации, 2=Поведение
+    property <int> active-tab: 0;
+
+    // Внешний вид
+    in-out property <float> panel-height-norm: 0.5;
+    in-out property <float> icon-size-norm: 0.5;
+    in-out property <float> icon-spacing-norm: 0.4;
+    in-out property <float> opacity-val: 0.62;
+    in-out property <float> blur-val: 0.88;
+    in-out property <float> specular-val: 0.90;
+    in-out property <int> theme-mode-idx: 0; // 0=Auto, 1=Light, 2=Dark
+    in-out property <string> accent-hex: "#3E8BFF";
+
+    // Анимации
+    in-out property <float> anim-speed-norm: 0.4;
+    in-out property <float> mag-intensity: 0.78;
+    in-out property <float> smoothness: 0.85;
+    in-out property <bool> spring-enabled: true;
+    in-out property <bool> window-effects: true;
+
+    // Поведение
+    in-out property <bool> auto-hide: false;
+    in-out property <int> position-idx: 0; // 0=Снизу, 1=Сверху, 2=Слева, 3=Справа
+    in-out property <bool> panel-locked: false;
+    in-out property <bool> autostart: false;
+    in-out property <bool> multi-monitor: true;
+    in-out property <bool> fullscreen-game-mode: true;
+    in-out property <bool> hide-windows-taskbar: true;
+
+    callback settings-changed();
+    callback restore-windows-taskbar();
+    callback quit-application();
+    callback close-settings();
+
+    no-frame: true;
+    background: transparent;
+    width: 620px;
+    height: 540px;
+    default-font-family: "Segoe UI Variable";
+
+    GlassPanel {
+        width: 100%;
+        height: 100%;
+        corner: 24px;
+
+        VerticalLayout {
+            padding: 20px;
+            spacing: 14px;
+
+            // Шапка
+            HorizontalLayout {
+                Text {
+                    text: "Настройки Liquid Glass Taskbar";
+                    color: GlassTheme.text-primary;
+                    font-size: 18px;
+                    font-weight: 700;
+                    horizontal-stretch: 1;
+                    vertical-alignment: center;
+                }
+                Rectangle {
+                    width: 28px;
+                    height: 28px;
+                    border-radius: 9px;
+                    background: GlassTheme.card-fill;
+                    Text { text: "✕"; color: GlassTheme.text-secondary; font-size: 12px; }
+                    TouchArea { clicked => { root.close-settings(); } }
+                }
+            }
+
+            // Переключатель вкладок
+            HorizontalLayout {
+                spacing: 8px;
+                for tab[i] in ["Внешний вид", "Анимации", "Поведение"]: GlassCard {
+                    horizontal-stretch: 1;
+                    height: 34px;
+                    active: root.active-tab == i;
+                    Text {
+                        text: tab;
+                        color: GlassTheme.text-primary;
+                        font-size: 13px;
+                        font-weight: 600;
+                    }
+                    TouchArea { clicked => { root.active-tab = i; } }
+                }
+            }
+
+            // Содержимое вкладок
+            Flickable {
+                vertical-stretch: 1;
+
+                if (active-tab == 0): VerticalLayout {
+                    spacing: 10px;
+
+                    GlassCard {
+                        VerticalLayout {
+                            padding: 12px;
+                            spacing: 8px;
+                            Text { text: "Тема оформления"; color: GlassTheme.text-primary; font-size: 13px; font-weight: 600; }
+                            HorizontalLayout {
+                                spacing: 8px;
+                                for mode[idx] in ["Авто Windows", "Светлая", "Тёмная"]: GlassCard {
+                                    horizontal-stretch: 1;
+                                    height: 32px;
+                                    active: theme-mode-idx == idx;
+                                    Text { text: mode; color: GlassTheme.text-primary; font-size: 12px; }
+                                    TouchArea {
+                                        clicked => {
+                                            root.theme-mode-idx = idx;
+                                            root.settings-changed();
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    GlassCard {
+                        VerticalLayout {
+                            padding: 12px;
+                            spacing: 8px;
+                            Text { text: "Цвет акцента"; color: GlassTheme.text-primary; font-size: 13px; font-weight: 600; }
+                            HorizontalLayout {
+                                spacing: 10px;
+                                for hex in ["#3E8BFF", "#7C5CFF", "#EC4899", "#10B981", "#F59E0B", "#06B6D4"]: Rectangle {
+                                    width: 28px;
+                                    height: 28px;
+                                    border-radius: 14px;
+                                    border-width: accent-hex == hex ? 2px : 1px;
+                                    border-color: accent-hex == hex ? #ffffff : GlassTheme.border-subtle;
+                                    background: hex == "#3E8BFF" ? #3e8bff
+                                        : (hex == "#7C5CFF" ? #7c5cff
+                                        : (hex == "#EC4899" ? #ec4899
+                                        : (hex == "#10B981" ? #10b981
+                                        : (hex == "#F59E0B" ? #f59e0b : #06b6d4))));
+                                    TouchArea {
+                                        clicked => {
+                                            root.accent-hex = hex;
+                                            root.settings-changed();
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    GlassCard {
+                        VerticalLayout {
+                            padding: 12px;
+                            spacing: 10px;
+
+                            Text { text: "Размер панели"; color: GlassTheme.text-secondary; font-size: 12px; }
+                            GlassSlider { value <=> root.panel-height-norm; changed => { root.settings-changed(); } }
+
+                            Text { text: "Размер иконок"; color: GlassTheme.text-secondary; font-size: 12px; }
+                            GlassSlider { value <=> root.icon-size-norm; changed => { root.settings-changed(); } }
+
+                            Text { text: "Расстояние между иконками"; color: GlassTheme.text-secondary; font-size: 12px; }
+                            GlassSlider { value <=> root.icon-spacing-norm; changed => { root.settings-changed(); } }
+
+                            Text { text: "Степень прозрачности"; color: GlassTheme.text-secondary; font-size: 12px; }
+                            GlassSlider { value <=> root.opacity-val; changed => { root.settings-changed(); } }
+
+                            Text { text: "Интенсивность размытия"; color: GlassTheme.text-secondary; font-size: 12px; }
+                            GlassSlider { value <=> root.blur-val; changed => { root.settings-changed(); } }
+
+                            Text { text: "Яркость стеклянных отражений"; color: GlassTheme.text-secondary; font-size: 12px; }
+                            GlassSlider { value <=> root.specular-val; changed => { root.settings-changed(); } }
+                        }
+                    }
+                }
+
+                if (active-tab == 1): VerticalLayout {
+                    spacing: 10px;
+                    GlassCard {
+                        VerticalLayout {
+                            padding: 12px;
+                            spacing: 10px;
+
+                            Text { text: "Скорость анимаций"; color: GlassTheme.text-secondary; font-size: 12px; }
+                            GlassSlider { value <=> root.anim-speed-norm; changed => { root.settings-changed(); } }
+
+                            Text { text: "Интенсивность увеличения иконок"; color: GlassTheme.text-secondary; font-size: 12px; }
+                            GlassSlider { value <=> root.mag-intensity; changed => { root.settings-changed(); } }
+
+                            Text { text: "Плавность переходов"; color: GlassTheme.text-secondary; font-size: 12px; }
+                            GlassSlider { value <=> root.smoothness; changed => { root.settings-changed(); } }
+
+                            HorizontalLayout {
+                                Text { text: "Spring-анимации (физика пружины)"; color: GlassTheme.text-primary; font-size: 13px; horizontal-stretch: 1; vertical-alignment: center; }
+                                GlassToggle { checked <=> root.spring-enabled; toggled => { root.settings-changed(); } }
+                            }
+
+                            HorizontalLayout {
+                                Text { text: "Эффекты появления окон"; color: GlassTheme.text-primary; font-size: 13px; horizontal-stretch: 1; vertical-alignment: center; }
+                                GlassToggle { checked <=> root.window-effects; toggled => { root.settings-changed(); } }
+                            }
+                        }
+                    }
+                }
+
+                if (active-tab == 2): VerticalLayout {
+                    spacing: 10px;
+
+                    GlassCard {
+                        VerticalLayout {
+                            padding: 12px;
+                            spacing: 8px;
+                            Text { text: "Положение панели"; color: GlassTheme.text-primary; font-size: 13px; font-weight: 600; }
+                            HorizontalLayout {
+                                spacing: 8px;
+                                for pos[idx] in ["Снизу", "Сверху", "Слева", "Справа"]: GlassCard {
+                                    horizontal-stretch: 1;
+                                    height: 30px;
+                                    active: position-idx == idx;
+                                    Text { text: pos; color: GlassTheme.text-primary; font-size: 12px; }
+                                    TouchArea {
+                                        clicked => {
+                                            root.position-idx = idx;
+                                            root.settings-changed();
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    GlassCard {
+                        VerticalLayout {
+                            padding: 12px;
+                            spacing: 10px;
+
+                            HorizontalLayout {
+                                Text { text: "Автоматическое скрытие панели"; color: GlassTheme.text-primary; font-size: 13px; horizontal-stretch: 1; vertical-alignment: center; }
+                                GlassToggle { checked <=> root.auto-hide; toggled => { root.settings-changed(); } }
+                            }
+                            HorizontalLayout {
+                                Text { text: "Закрепить панель (блокировка перестановки)"; color: GlassTheme.text-primary; font-size: 13px; horizontal-stretch: 1; vertical-alignment: center; }
+                                GlassToggle { checked <=> root.panel-locked; toggled => { root.settings-changed(); } }
+                            }
+                            HorizontalLayout {
+                                Text { text: "Автозапуск вместе с Windows"; color: GlassTheme.text-primary; font-size: 13px; horizontal-stretch: 1; vertical-alignment: center; }
+                                GlassToggle { checked <=> root.autostart; toggled => { root.settings-changed(); } }
+                            }
+                            HorizontalLayout {
+                                Text { text: "Поддержка нескольких мониторов"; color: GlassTheme.text-primary; font-size: 13px; horizontal-stretch: 1; vertical-alignment: center; }
+                                GlassToggle { checked <=> root.multi-monitor; toggled => { root.settings-changed(); } }
+                            }
+                            HorizontalLayout {
+                                Text { text: "Игровой режим (скрытие в полноэкранных играх)"; color: GlassTheme.text-primary; font-size: 13px; horizontal-stretch: 1; vertical-alignment: center; }
+                                GlassToggle { checked <=> root.fullscreen-game-mode; toggled => { root.settings-changed(); } }
+                            }
+                            HorizontalLayout {
+                                Text { text: "Автоскрытие стандартной панели Windows"; color: GlassTheme.text-primary; font-size: 13px; horizontal-stretch: 1; vertical-alignment: center; }
+                                GlassToggle { checked <=> root.hide-windows-taskbar; toggled => { root.settings-changed(); } }
+                            }
+                        }
+                    }
+
+                    HorizontalLayout {
+                        spacing: 10px;
+                        GlassCard {
+                            horizontal-stretch: 1;
+                            height: 36px;
+                            Text { text: "Восстановить панель Windows"; color: GlassTheme.text-primary; font-size: 12px; font-weight: 600; }
+                            TouchArea { clicked => { root.restore-windows-taskbar(); } }
+                        }
+                        GlassCard {
+                            horizontal-stretch: 1;
+                            height: 36px;
+                            Text { text: "Выйти из приложения"; color: #fb7185; font-size: 12px; font-weight: 600; }
+                            TouchArea { clicked => { root.quit-application(); } }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,458 @@
+import { GlassTheme, GlassPanel, GlassCard, GlassSlider, GlassToggle } from "theme.slint";
+
+export struct WifiItemUi {
+    ssid: string,
+    profile-name: string,
+    signal-percent: int,
+    is-connected: bool,
+    is-secured: bool,
+}
+
+export struct BluetoothItemUi {
+    id: string,
+    name: string,
+    is-connected: bool,
+    kind-label: string,
+}
+
+export struct AudioDeviceUi {
+    id: string,
+    name: string,
+    is-default: bool,
+}
+
+export component ControlCenterWindow inherits Window {
+    in property <bool> wifi-enabled: true;
+    in property <string> wifi-ssid: "";
+    in property <[WifiItemUi]> wifi-networks: [];
+
+    in property <bool> bt-enabled: true;
+    in property <[BluetoothItemUi]> bt-devices: [];
+
+    in property <bool> airplane-mode: false;
+    in property <bool> night-light: false;
+
+    in-out property <float> master-volume: 0.65;
+    in property <bool> master-muted: false;
+    in property <string> current-output-name: "Динамики";
+    in property <[AudioDeviceUi]> output-devices: [];
+
+    in-out property <float> mic-volume: 0.80;
+    in property <bool> mic-muted: false;
+    in property <string> current-mic-name: "Микрофон";
+    in property <[AudioDeviceUi]> input-devices: [];
+
+    in-out property <float> brightness: 0.80;
+    in property <bool> brightness-supported: true;
+    in property <string> monitor-summary: "Основной дисплей";
+    in property <bool> has-battery: false;
+    in property <int> battery-percent: 100;
+    in property <bool> is-charging: true;
+
+    property <int> expanded-section: 0; // 0=none, 1=wifi, 2=bt, 3=audio_out, 4=mic
+
+    callback toggle-wifi(bool);
+    callback connect-wifi(string, string);
+    callback toggle-bluetooth(bool);
+    callback toggle-bt-device(string);
+    callback open-airplane-settings();
+    callback open-night-light();
+    callback open-display-settings();
+    callback open-windows-settings();
+    callback volume-changed(float);
+    callback toggle-mute();
+    callback select-output-device(string);
+    callback mic-volume-changed(float);
+    callback toggle-mic-mute();
+    callback select-input-device(string);
+    callback brightness-changed(float);
+    callback refresh-requested();
+    callback close-panel();
+
+    no-frame: true;
+    always-on-top: true;
+    background: transparent;
+    width: 396px;
+    height: 580px;
+    default-font-family: "Segoe UI Variable";
+
+    GlassPanel {
+        width: 100%;
+        height: 100%;
+        corner: 24px;
+
+        VerticalLayout {
+            padding: 16px;
+            spacing: 12px;
+
+            // Заголовок Центра управления
+            HorizontalLayout {
+                Text {
+                    text: "Центр управления";
+                    color: GlassTheme.text-primary;
+                    font-size: 16px;
+                    font-weight: 700;
+                    vertical-alignment: center;
+                }
+                Rectangle { horizontal-stretch: 1; }
+                Rectangle {
+                    width: 28px;
+                    height: 28px;
+                    border-radius: 9px;
+                    background: ref-ta.has-hover ? GlassTheme.card-hover : GlassTheme.card-fill;
+                    Text { text: "↻"; color: GlassTheme.text-primary; font-size: 14px; }
+                    ref-ta := TouchArea { clicked => { root.refresh-requested(); } }
+                }
+                Rectangle { width: 6px; }
+                Rectangle {
+                    width: 28px;
+                    height: 28px;
+                    border-radius: 9px;
+                    background: cls-ta.has-hover ? GlassTheme.card-hover : GlassTheme.card-fill;
+                    Text { text: "✕"; color: GlassTheme.text-secondary; font-size: 12px; }
+                    cls-ta := TouchArea { clicked => { root.close-panel(); } }
+                }
+            }
+
+            // Блок подключений (Wi-Fi, Bluetooth, Режим полёта, Ночной свет)
+            HorizontalLayout {
+                spacing: 10px;
+
+                // Левая 2x1 стопка: Wi-Fi + Bluetooth
+                GlassCard {
+                    horizontal-stretch: 1;
+                    VerticalLayout {
+                        padding: 12px;
+                        spacing: 10px;
+
+                        // Wi-Fi
+                        HorizontalLayout {
+                            spacing: 10px;
+                            Rectangle {
+                                width: 34px;
+                                height: 34px;
+                                border-radius: 17px;
+                                background: wifi-enabled ? GlassTheme.accent : GlassTheme.card-hover;
+                                Text { text: "Wi"; color: #ffffff; font-size: 12px; font-weight: 700; }
+                                TouchArea { clicked => { root.toggle-wifi(!wifi-enabled); } }
+                            }
+                            VerticalLayout {
+                                horizontal-stretch: 1;
+                                alignment: center;
+                                Text { text: "Wi-Fi"; color: GlassTheme.text-primary; font-size: 13px; font-weight: 600; }
+                                Text {
+                                    text: !wifi-enabled ? "Отключён" : (wifi-ssid == "" ? "Не подключено" : wifi-ssid);
+                                    color: GlassTheme.text-secondary;
+                                    font-size: 11px;
+                                    overflow: elide;
+                                }
+                            }
+                            Rectangle {
+                                width: 26px;
+                                height: 26px;
+                                border-radius: 8px;
+                                background: wlist-ta.has-hover ? GlassTheme.card-hover : transparent;
+                                Text { text: expanded-section == 1 ? "▾" : "›"; color: GlassTheme.text-secondary; font-size: 14px; }
+                                wlist-ta := TouchArea {
+                                    clicked => { root.expanded-section = root.expanded-section == 1 ? 0 : 1; }
+                                }
+                            }
+                        }
+
+                        // Bluetooth
+                        HorizontalLayout {
+                            spacing: 10px;
+                            Rectangle {
+                                width: 34px;
+                                height: 34px;
+                                border-radius: 17px;
+                                background: bt-enabled ? GlassTheme.accent : GlassTheme.card-hover;
+                                Text { text: "BT"; color: #ffffff; font-size: 12px; font-weight: 700; }
+                                TouchArea { clicked => { root.toggle-bluetooth(!bt-enabled); } }
+                            }
+                            VerticalLayout {
+                                horizontal-stretch: 1;
+                                alignment: center;
+                                Text { text: "Bluetooth"; color: GlassTheme.text-primary; font-size: 13px; font-weight: 600; }
+                                Text {
+                                    text: bt-enabled ? (bt-devices.length + " устройств") : "Отключён";
+                                    color: GlassTheme.text-secondary;
+                                    font-size: 11px;
+                                }
+                            }
+                            Rectangle {
+                                width: 26px;
+                                height: 26px;
+                                border-radius: 8px;
+                                background: blist-ta.has-hover ? GlassTheme.card-hover : transparent;
+                                Text { text: expanded-section == 2 ? "▾" : "›"; color: GlassTheme.text-secondary; font-size: 14px; }
+                                blist-ta := TouchArea {
+                                    clicked => { root.expanded-section = root.expanded-section == 2 ? 0 : 2; }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Правая колонка: Режим полёта + Ночной свет
+                VerticalLayout {
+                    width: 152px;
+                    spacing: 10px;
+
+                    GlassCard {
+                        active: airplane-mode;
+                        height: 50px;
+                        HorizontalLayout {
+                            padding: 10px;
+                            spacing: 8px;
+                            Text { text: "✈"; font-size: 16px; color: GlassTheme.text-primary; vertical-alignment: center; }
+                            VerticalLayout {
+                                alignment: center;
+                                Text { text: "Режим полёта"; color: GlassTheme.text-primary; font-size: 12px; font-weight: 600; }
+                                Text { text: airplane-mode ? "Вкл." : "Выкл."; color: GlassTheme.text-secondary; font-size: 10px; }
+                            }
+                        }
+                        TouchArea { clicked => { root.open-airplane-settings(); } }
+                    }
+
+                    GlassCard {
+                        active: night-light;
+                        height: 50px;
+                        HorizontalLayout {
+                            padding: 10px;
+                            spacing: 8px;
+                            Text { text: "🌙"; font-size: 15px; color: GlassTheme.text-primary; vertical-alignment: center; }
+                            VerticalLayout {
+                                alignment: center;
+                                Text { text: "Ночной свет"; color: GlassTheme.text-primary; font-size: 12px; font-weight: 600; }
+                                Text { text: night-light ? "Включён" : "Настроить"; color: GlassTheme.text-secondary; font-size: 10px; }
+                            }
+                        }
+                        TouchArea { clicked => { root.open-night-light(); } }
+                    }
+                }
+            }
+
+            // Раскрывающийся список Wi-Fi или Bluetooth
+            if (expanded-section == 1): GlassCard {
+                height: 126px;
+                VerticalLayout {
+                    padding: 10px;
+                    spacing: 6px;
+                    Text { text: "Доступные сети Wi-Fi"; color: GlassTheme.text-secondary; font-size: 11px; font-weight: 600; }
+                    Flickable {
+                        VerticalLayout {
+                            spacing: 4px;
+                            for net in wifi-networks: Rectangle {
+                                height: 28px;
+                                border-radius: 8px;
+                                background: net.is-connected ? GlassTheme.accent.with-alpha(0.22) : transparent;
+                                HorizontalLayout {
+                                    padding-left: 8px;
+                                    padding-right: 8px;
+                                    Text {
+                                        text: (net.is-secured ? "🔒 " : "") + net.ssid;
+                                        color: GlassTheme.text-primary;
+                                        font-size: 12px;
+                                        vertical-alignment: center;
+                                        horizontal-stretch: 1;
+                                    }
+                                    Text {
+                                        text: net.is-connected ? "Подключено" : (net.signal-percent + "%");
+                                        color: net.is-connected ? GlassTheme.accent : GlassTheme.text-secondary;
+                                        font-size: 11px;
+                                        vertical-alignment: center;
+                                    }
+                                }
+                                TouchArea { clicked => { root.connect-wifi(net.profile-name, net.ssid); } }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (expanded-section == 2): GlassCard {
+                height: 126px;
+                VerticalLayout {
+                    padding: 10px;
+                    spacing: 6px;
+                    Text { text: "Устройства Bluetooth"; color: GlassTheme.text-secondary; font-size: 11px; font-weight: 600; }
+                    Flickable {
+                        VerticalLayout {
+                            spacing: 4px;
+                            for dev in bt-devices: Rectangle {
+                                height: 28px;
+                                border-radius: 8px;
+                                background: dev.is-connected ? GlassTheme.accent.with-alpha(0.22) : transparent;
+                                HorizontalLayout {
+                                    padding-left: 8px;
+                                    padding-right: 8px;
+                                    Text { text: dev.name; color: GlassTheme.text-primary; font-size: 12px; vertical-alignment: center; horizontal-stretch: 1; }
+                                    Text {
+                                        text: dev.kind-label;
+                                        color: dev.is-connected ? GlassTheme.accent : GlassTheme.text-secondary;
+                                        font-size: 11px;
+                                        vertical-alignment: center;
+                                    }
+                                }
+                                TouchArea { clicked => { root.toggle-bt-device(dev.id); } }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Блок звука и микрофона
+            GlassCard {
+                VerticalLayout {
+                    padding: 12px;
+                    spacing: 10px;
+
+                    HorizontalLayout {
+                        Text { text: "Звук и устройства"; color: GlassTheme.text-secondary; font-size: 11px; font-weight: 600; horizontal-stretch: 1; }
+                        Text { text: current-output-name; color: GlassTheme.accent; font-size: 11px; font-weight: 600; overflow: elide; }
+                    }
+
+                    HorizontalLayout {
+                        spacing: 8px;
+                        Rectangle {
+                            width: 30px;
+                            height: 28px;
+                            border-radius: 8px;
+                            background: GlassTheme.card-hover;
+                            Text { text: master-muted ? "🔇" : "🔊"; font-size: 14px; }
+                            TouchArea { clicked => { root.toggle-mute(); } }
+                        }
+                        GlassSlider {
+                            horizontal-stretch: 1;
+                            value <=> root.master-volume;
+                            changed(v) => { root.volume-changed(v); }
+                        }
+                        Rectangle {
+                            width: 28px;
+                            height: 28px;
+                            border-radius: 8px;
+                            background: GlassTheme.card-hover;
+                            Text { text: expanded-section == 3 ? "▾" : "⇄"; color: GlassTheme.text-primary; font-size: 12px; }
+                            TouchArea { clicked => { root.expanded-section = root.expanded-section == 3 ? 0 : 3; } }
+                        }
+                    }
+
+                    if (expanded-section == 3): VerticalLayout {
+                        spacing: 4px;
+                        for out_dev in output-devices: Rectangle {
+                            height: 26px;
+                            border-radius: 7px;
+                            background: out_dev.is-default ? GlassTheme.accent.with-alpha(0.24) : transparent;
+                            Text {
+                                x: 8px;
+                                text: (out_dev.is-default ? "● " : "○ ") + out_dev.name;
+                                color: GlassTheme.text-primary;
+                                font-size: 11px;
+                                vertical-alignment: center;
+                            }
+                            TouchArea { clicked => { root.select-output-device(out_dev.id); } }
+                        }
+                    }
+
+                    // Микрофон
+                    HorizontalLayout {
+                        Text { text: "Микрофон"; color: GlassTheme.text-secondary; font-size: 11px; font-weight: 600; horizontal-stretch: 1; }
+                        Text { text: current-mic-name; color: GlassTheme.text-secondary; font-size: 11px; overflow: elide; }
+                    }
+
+                    HorizontalLayout {
+                        spacing: 8px;
+                        Rectangle {
+                            width: 30px;
+                            height: 28px;
+                            border-radius: 8px;
+                            background: GlassTheme.card-hover;
+                            Text { text: mic-muted ? "🎙×" : "🎙"; font-size: 13px; color: GlassTheme.text-primary; }
+                            TouchArea { clicked => { root.toggle-mic-mute(); } }
+                        }
+                        GlassSlider {
+                            horizontal-stretch: 1;
+                            value <=> root.mic-volume;
+                            changed(v) => { root.mic-volume-changed(v); }
+                        }
+                        Rectangle {
+                            width: 28px;
+                            height: 28px;
+                            border-radius: 8px;
+                            background: GlassTheme.card-hover;
+                            Text { text: expanded-section == 4 ? "▾" : "⇄"; color: GlassTheme.text-primary; font-size: 12px; }
+                            TouchArea { clicked => { root.expanded-section = root.expanded-section == 4 ? 0 : 4; } }
+                        }
+                    }
+
+                    if (expanded-section == 4): VerticalLayout {
+                        spacing: 4px;
+                        for in_dev in input-devices: Rectangle {
+                            height: 26px;
+                            border-radius: 7px;
+                            background: in_dev.is-default ? GlassTheme.accent.with-alpha(0.24) : transparent;
+                            Text {
+                                x: 8px;
+                                text: (in_dev.is-default ? "● " : "○ ") + in_dev.name;
+                                color: GlassTheme.text-primary;
+                                font-size: 11px;
+                                vertical-alignment: center;
+                            }
+                            TouchArea { clicked => { root.select-input-device(in_dev.id); } }
+                        }
+                    }
+                }
+            }
+
+            // Блок экрана и яркости
+            GlassCard {
+                VerticalLayout {
+                    padding: 12px;
+                    spacing: 8px;
+                    HorizontalLayout {
+                        Text { text: "Яркость экрана"; color: GlassTheme.text-secondary; font-size: 11px; font-weight: 600; horizontal-stretch: 1; }
+                        Text { text: monitor-summary; color: GlassTheme.text-secondary; font-size: 11px; }
+                    }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        Text { text: "☀"; font-size: 15px; color: GlassTheme.text-primary; vertical-alignment: center; }
+                        GlassSlider {
+                            horizontal-stretch: 1;
+                            enabled: brightness-supported;
+                            value <=> root.brightness;
+                            changed(v) => { root.brightness-changed(v); }
+                        }
+                    }
+                }
+            }
+
+            // Нижняя строка: Батарея + быстрый переход в настройки дисплея и Windows
+            HorizontalLayout {
+                spacing: 8px;
+                if (has-battery): GlassCard {
+                    horizontal-stretch: 1;
+                    height: 38px;
+                    Text {
+                        text: (is-charging ? "⚡ Зарядка: " : "🔋 Батарея: ") + battery-percent + "%";
+                        color: GlassTheme.text-primary;
+                        font-size: 12px;
+                        font-weight: 600;
+                    }
+                }
+                GlassCard {
+                    horizontal-stretch: 1;
+                    height: 38px;
+                    Text { text: "Дисплеи"; color: GlassTheme.text-primary; font-size: 12px; font-weight: 600; }
+                    TouchArea { clicked => { root.open-display-settings(); } }
+                }
+                GlassCard {
+                    horizontal-stretch: 1;
+                    height: 38px;
+                    Text { text: "Параметры Win"; color: GlassTheme.text-primary; font-size: 12px; font-weight: 600; }
+                    TouchArea { clicked => { root.open-windows-settings(); } }
+                }
+            }
+        }
+    }
+}
