@@ -1,0 +1,43 @@
+name: Build Windows 11 Native Release
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build-windows-x64:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain (MSVC x64)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@v2
+
+      - name: Run unit tests
+        run: cargo test --all-targets
+
+      - name: Build release binary
+        run: cargo build --release --target x86_64-pc-windows-msvc
+
+      - name: Package release archive
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist-win64/packaging | Out-Null
+          Copy-Item target/x86_64-pc-windows-msvc/release/liquid-glass-taskbar.exe dist-win64/
+          Copy-Item packaging/* dist-win64/packaging/
+          Copy-Item README.md dist-win64/
+
+      - name: Upload Windows 11 release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: liquid-glass-taskbar-win64
+          path: dist-win64/
+          retention-days: 30
